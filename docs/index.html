@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MNIST, done properly · Anshul Kumar</title>
+<meta name="description" content="Draw a digit and watch two neural networks read it: my 2023 college MLP and the CNN that fixes it. Runs entirely in your browser.">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="kirei.css">
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='1' y='1' width='14' height='14' fill='%23ffb3d9' stroke='%230c0918' stroke-width='2'/><text x='8' y='12.5' font-size='11' font-weight='900' text-anchor='middle' fill='%230c0918' font-family='sans-serif'>7</text></svg>">
+</head>
+<body>
+<header class="top wrap">
+  <div class="kicker">MNIST · handwritten digits · 2023 → 2026</div>
+  <h1>Draw a<br>digit.</h1>
+  <p class="lede">Two neural networks read it as you draw. One is <strong>the MLP I built for a college course in 2023</strong>, which scored 98% on paper and fell apart on real handwriting. The other is <strong>the CNN that fixes it</strong>. Both run here, in your browser, with no server.</p>
+  <div class="row">
+    <a class="btn" href="#results">The results</a>
+    <a class="btn quiet" href="https://github.com/formalemon/MNIST">The code</a>
+  </div>
+</header>
+
+<main>
+<section class="wrap">
+  <div class="play">
+    <div class="card pad-card stamp">
+      <div class="pad-head">
+        <h3>Your digit</h3>
+        <button class="btn quiet" id="clear" type="button">Clear</button>
+      </div>
+      <canvas id="pad" width="560" height="560" tabindex="0" aria-label="Drawing pad: draw a digit from 0 to 9 with the mouse, a finger or a pen"></canvas>
+      <p class="hint" id="hint">Draw one digit, big, in the middle.</p>
+    </div>
+
+    <div class="card verdict-card stamp">
+      <div class="verdict" aria-live="polite">
+        <div><span class="kicker"><span class="dot" style="background:var(--s1)"></span>CNN · 2026</span><span class="big num" id="cnn-guess">?</span><span class="conf" id="cnn-conf">&nbsp;</span></div>
+        <div><span class="kicker"><span class="dot" style="background:var(--s2)"></span>MLP · 2023</span><span class="big num" id="mlp-guess">?</span><span class="conf" id="mlp-conf">&nbsp;</span></div>
+      </div>
+      <div class="bars" id="bars" role="img" aria-label="How sure each model is of each digit"></div>
+    </div>
+  </div>
+
+  <div class="card stamp sees">
+    <h3>What the CNN sees</h3>
+    <div class="sees-row">
+      <figure><canvas id="input28" width="28" height="28" class="pixel"></canvas><figcaption>Your drawing at 28 × 28, centred the way MNIST is</figcaption></figure>
+      <figure class="maps"><div id="maps1" class="mapgrid g16"></div><figcaption>First layer: 16 filters, each looking for an edge or a stroke</figcaption></figure>
+      <figure class="maps"><div id="maps3" class="mapgrid g64"></div><figcaption>Third layer: 64 detectors for parts of digits, at 14 × 14</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="results">
+  <div class="kicker">Results</div>
+  <h2>98% on tidy digits. 58% on messy ones.</h2>
+  <p class="lede">That was the 2023 model. It was judged on the MNIST test set, which is as tidy as the training set, and real digits aren't. So both models are also tested on a <strong>messy copy</strong> of those 10,000 digits: shifted, turned, resized, the strokes thickened or thinned. The CNN keeps <strong>98.9%</strong>.</p>
+
+  <div class="grid g4 tiles" id="tiles"></div>
+
+  <div class="grid g2">
+    <div class="card stamp">
+      <h3>Tidy digits against messy ones</h3>
+      <div class="legend"><span><span class="dot" style="background:var(--s1)"></span>CNN · 2026</span><span><span class="dot" style="background:var(--s2)"></span>MLP · 2023</span></div>
+      <div id="chart-acc"></div>
+      <p class="note">The messy set is made with the same kinds of change the CNN trains with, applied to test digits it never trained on, with a fixed seed.</p>
+      <div class="messy"><span class="kicker">The messy set looks like this</span><canvas id="messy" class="pixel" width="448" height="56"></canvas></div>
+    </div>
+    <div class="card stamp">
+      <h3>Learning, epoch by epoch</h3>
+      <div class="legend"><span><span class="dot" style="background:var(--s1)"></span>CNN · 2026</span><span><span class="dot" style="background:var(--s2)"></span>MLP · 2023</span></div>
+      <div id="chart-curve"></div>
+      <p class="note">Accuracy on 5,000 tidy digits held out from training. Here the two look close; the gap only opens on messy digits.</p>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:24px">
+    <div class="card stamp">
+      <h3>Where the CNN goes wrong</h3>
+      <p class="note">Rows are the true digit, columns what the CNN said. The diagonal is right, so only the mistakes are coloured.</p>
+      <div id="chart-cm"></div>
+    </div>
+    <div class="card stamp">
+      <h3>How the CNN files digits away</h3>
+      <p class="note">Each glyph is one test digit, placed by the first two principal components of the 128 numbers the CNN reduces it to. Hover over a digit to light up all of its kind.</p>
+      <div id="chart-embed"></div>
+    </div>
+  </div>
+
+  <div class="card stamp" style="margin-top:24px">
+    <h3>The CNN's most confident mistakes</h3>
+    <p class="note">Out of 10,000 test digits. Many would fool a person too.</p>
+    <div id="mistakes" class="mistakes"></div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="kicker">What changed</div>
+  <h2>The 2023 to-do list, done</h2>
+  <div class="grid g2">
+    <div class="card small stamp"><h3>A convolutional model</h3><p>Three 3 × 3 convolution layers and two dense ones, about 430k parameters. Convolutions look at strokes where they are, so a digit drawn a little to the left is still the same digit. The MLP sees 784 unrelated numbers.</p></div>
+    <div class="card small stamp"><h3>Augmentation like real handwriting</h3><p>Every batch is shifted, turned, sheared, resized, and inked thicker or thinner, so the model never sees the same tidy digit twice. This is what made the MLP fail in real life: it had only seen digits centred exactly the MNIST way.</p></div>
+    <div class="card small stamp"><h3>A learning-rate schedule</h3><p>One-cycle: the rate warms up, then anneals to nothing. With label smoothing, it gives a model that is less sure of itself when it should be.</p></div>
+    <div class="card small stamp"><h3>An interface, in real time</h3><p>The pad above. The drawing is centred by its centre of mass in a 20 × 20 box, as MNIST was made, and both models run in plain JavaScript in a few milliseconds. The weights are float16, about 1 MB for both.</p></div>
+  </div>
+  <p>The original notebook and report are kept in <a href="https://github.com/formalemon/MNIST/tree/main/college-project">college-project/</a>.</p>
+</section>
+</main>
+
+<footer class="wrap">
+  <p>Made by <a href="https://github.com/formalemon">Anshul Kumar</a>. Trained with PyTorch on a laptop CPU; <a href="https://github.com/formalemon/MNIST/blob/main/train/mnist.py">train/mnist.py</a> reproduces every number on this page. MNIST by Yann LeCun, Corinna Cortes and Christopher Burges. Set in Archivo (SIL Open Font License), in the style of <a href="https://github.com/formalemon/kirei">kirei</a>.</p>
+</footer>
+<div class="tip" id="tip"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
